@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hearing Gender Voice Experiment</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --teal: #00635d;
+      --teal-dark: #004f4a;
+      --teal-soft: #edf7f6;
+      --text: #222;
+      --muted: #555f60;
+      --border: #d8e5e4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: white;
+      font: 1rem/1.5 Arial, Helvetica, sans-serif;
+    }
+
+    header {
+      padding: 1rem clamp(1rem, 4vw, 2.5rem);
+      background: var(--teal);
+      color: white;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 3vw, 2rem);
+    }
+
+    main {
+      max-width: 66rem;
+      margin: 0 auto;
+      padding: 1.75rem clamp(1rem, 4vw, 2.5rem) 3rem;
+    }
+
+    .intro {
+      margin: 0 0 1rem;
+      color: var(--muted);
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.75rem;
+    }
+
+    nav a {
+      padding: 0.45rem 0.85rem;
+      border: 1px solid var(--teal);
+      border-radius: 2rem;
+      color: var(--teal-dark);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    nav a:hover { background: var(--teal-soft); }
+
+    nav a[aria-current="true"] {
+      background: var(--teal);
+      color: white;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 3px;
+    }
+
+    h2 {
+      margin: 0 0 0.75rem;
+      color: var(--teal-dark);
+      font-size: 1.25rem;
+    }
+
+    .pair {
+      margin: 0 0 0.8rem;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 0.7rem;
+    }
+
+    h3 {
+      margin: 0;
+      padding: 0.4rem 0.9rem;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font-size: 1rem;
+    }
+
+    .tracks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .track { padding: 0.7rem 0.9rem; }
+    .track + .track { border-left: 1px solid var(--border); }
+
+    .track-label {
+      display: block;
+      margin-bottom: 0.35rem;
+      font-weight: 700;
+    }
+
+    audio {
+      display: block;
+      width: 100%;
+      height: 2.5rem;
+    }
+
+    .file-link {
+      display: inline-block;
+      margin-top: 0.3rem;
+      color: var(--teal-dark);
+      font-size: 0.875rem;
+    }
+
+    @media (max-width: 37rem) {
+      .tracks { grid-template-columns: 1fr; }
+
+      .track + .track {
+        border-top: 1px solid var(--border);
+        border-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Voice Stimuli</h1></header>
+  <main>
+    <p class="intro">Choose a section to listen to its female and male voice recordings.</p>
+    <nav aria-label="Audio sections">
+      <a href="#example">Example</a>
+      <a href="#q1">Q1</a>
+      <a href="#q2">Q2</a>
+      <a href="#q3">Q3</a>
+      <a href="#q4">Q4</a>
+      <a href="#q5">Q5</a>
+      <a href="#q6">Q6</a>
+      <a href="#checks">Checks</a>
+    </nav>
+
+    <section id="section-player" aria-labelledby="section-title">
+      <h2 id="section-title" aria-live="polite"></h2>
+      <div id="recordings"></div>
+      <noscript>Enable JavaScript to browse the recordings.</noscript>
+    </section>
+
+    <template id="pair-template">
+      <article class="pair">
+        <h3></h3>
+        <div class="tracks">
+          <div class="track" data-voice="Female">
+            <span class="track-label">Female voice</span>
+            <audio controls preload="none"></audio>
+            <a class="file-link" target="_blank" rel="noopener">Open audio file</a>
+          </div>
+          <div class="track" data-voice="Male">
+            <span class="track-label">Male voice</span>
+            <audio controls preload="none"></audio>
+            <a class="file-link" target="_blank" rel="noopener">Open audio file</a>
+          </div>
+        </div>
+      </article>
+    </template>
+  </main>
+
+  <script>
+    const options = Array.from("ABCDEFGHI", (letter) => ({
+      label: "Option " + letter,
+      suffix: "Opt" + letter,
+    }));
+    const checks = [
+      { label: "Apple", suffix: "Apple" },
+      { label: "Math", suffix: "Math" },
+    ];
+    const sections = new Map([
+      ["example", { label: "Example", prefix: "Example", items: options }],
+      ...Array.from({ length: 6 }, (_, index) => {
+        const question = index + 1;
+        return ["q" + question, {
+          label: "Q" + question,
+          prefix: "Q" + question,
+          items: options,
+        }];
+      }),
+      ["checks", { label: "Checks", prefix: "Check", items: checks }],
+    ]);
+    const navigation = document.querySelectorAll("nav a");
+    const title = document.getElementById("section-title");
+    const recordings = document.getElementById("recordings");
+    const pairTemplate = document.getElementById("pair-template");
+    let visibleSection;
+
+    function buildPair(section, item) {
+      const pair = pairTemplate.content.cloneNode(true);
+      pair.querySelector("h3").textContent = item.label;
+
+      for (const track of pair.querySelectorAll(".track")) {
+        const voice = track.dataset.voice;
+        const file = "./" + [voice, section.prefix, item.suffix].join("_") + ".mp3";
+        const label = [section.label, item.label, voice.toLowerCase() + " voice"].join(", ");
+        const audio = track.querySelector("audio");
+        const link = track.querySelector("a");
+        audio.src = file;
+        audio.setAttribute("aria-label", label);
+        link.href = file;
+        link.setAttribute("aria-label", "Open audio file for " + label);
+      }
+
+      return pair;
+    }
+
+    function showSection() {
+      const requested = window.location.hash.slice(1);
+      const selected = sections.has(requested) ? requested : "example";
+      if (selected === visibleSection) return;
+
+      for (const audio of recordings.querySelectorAll("audio")) audio.pause();
+
+      const section = sections.get(selected);
+      title.textContent = section.label;
+      recordings.replaceChildren(...section.items.map((item) => buildPair(section, item)));
+
+      for (const link of navigation) {
+        if (link.hash === "#" + selected) {
+          link.setAttribute("aria-current", "true");
+        } else {
+          link.removeAttribute("aria-current");
+        }
+      }
+      visibleSection = selected;
+    }
+
+    recordings.addEventListener("play", (event) => {
+      for (const audio of recordings.querySelectorAll("audio")) {
+        if (audio !== event.target && !audio.paused) audio.pause();
+      }
+    }, true);
+
+    window.addEventListener("hashchange", showSection);
+    showSection();
+  </script>
+</body>
+</html>
